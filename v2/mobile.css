@@ -8,9 +8,18 @@
 :root[data-theme] .view[data-page="catalog"]>.hero>:not(canvas){position:relative;z-index:1}
 :root[data-theme] .view[data-page="catalog"]>.hero h2{color:var(--nse-ink)}
 :root[data-theme] .view[data-page="catalog"]>.hero :is(p,.muted,.small){color:var(--nse-muted)!important}
-:root[data-theme] .view[data-page="catalog"]>.hero .over{color:var(--c-coral,var(--nse-green))!important;letter-spacing:0;text-transform:none}
+:root[data-theme] .view[data-page="catalog"]>.hero .over{color:color-mix(in srgb,var(--c-coral) calc(100% - var(--ink-amt)),var(--ink-mix))!important;letter-spacing:0;text-transform:none}
 :root[data-theme] .view[data-page="catalog"]>.hero .grid .metric{color:var(--nse-ink)}
 :root[data-theme] .view[data-page="catalog"]>.hero .grid :is(span,small,.small,p){color:var(--nse-muted)!important}
+
+/* Readable minimum: no interface text below 12px. */
+:root[data-theme] .nav .nse-nav-group{font-size:12px;letter-spacing:0}
+:root[data-theme] :is(.foot,footer,.site-footer){font-size:12px!important}
+:root[data-theme] .week-strip .card,:root[data-theme] .week-strip .card strong{font-size:12px!important}
+:root[data-theme] .nse-bottom button span{font-size:12px!important}
+/* Error notice in the header: red that reads on both themes. */
+:root[data-theme] #connection.is-error{color:#b42318!important;font-weight:600}
+:root[data-theme="dark"] #connection.is-error{color:#ffb4a8!important}
 
 @media (max-width:760px){
   /* Slim top bar with the logo on the reading side. */

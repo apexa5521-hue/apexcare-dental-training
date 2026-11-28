@@ -46,7 +46,7 @@
   if(id==="studio")loadStudio().catch(showError);
   if(id==="reports")loadReports().catch(showError);
  }
- function showError(e){const note=$("connection");note.textContent="Notice · "+err(e);note.style.color="#ffc4b9"}
+ function showError(e){const note=$("connection");note.textContent="Notice · "+err(e);note.style.color="";note.classList.add("is-error")}
  function updateLanguage(){
   const l=$("language").value;document.documentElement.lang=l;document.documentElement.dir=["ar","ur"].includes(l)?"rtl":"ltr";
   const items=allowed();$("nav").replaceChildren(...items.map(([id,label])=>{const index=nav.findIndex(n=>n[0]===id),b=el("button",titles[l]?.[index]||label);b.dataset.page=id;b.onclick=()=>displayPage(id);return b}));
@@ -71,7 +71,7 @@
   state.catalog=null;state.selectedProcedure=null;state.user=data.userId;state.displayName=data.displayName;state.role=data.role;state.specialties=data.specialties||[];state.assignments=data.assignments||[];state.modules=data.modules||[];
   const [p,exams]=await Promise.all([request("/api/progress?centerId="+encodeURIComponent(state.center)),request("/api/exams?centerId="+encodeURIComponent(state.center))]);
   state.completed=new Set((p.completedModules||[]).map(x=>x.module_id));state.certificates=p.certificates||[];state.exams=exams.assessments||[];
-  setText("connection",state.centers.find(c=>c.id===state.center)?.name+" · "+state.role);
+  $("connection").classList.remove("is-error");setText("connection",state.centers.find(c=>c.id===state.center)?.name+" · "+state.role);
   renderDashboard();renderModules();renderAchievements();if(window.nseMountSearch)window.nseMountSearch({host:document.querySelector('section.view[data-page="home"]'),request,el,center:()=>state.center,language:()=>$("language").value,displayName:()=>state.displayName,openLesson:id=>{const m=state.modules.find(x=>x.id===id);if(m)openLesson(m)}});if(window.nseMountDaily)window.nseMountDaily({host:document.querySelector('section.view[data-page="home"]'),request,post,el,center:()=>state.center,language:()=>$("language").value});if(window.nseMountNotifications)window.nseMountNotifications({request,post,center:()=>state.center,language:()=>$("language").value,initial:data.notifications||[]});if(window.nseMountTray)window.nseMountTray({host:document.querySelector('section.view[data-page="home"]'),request,post,el,center:()=>state.center,language:()=>$("language").value});if(window.nseArrangeHome)window.nseArrangeHome(document.querySelector('section.view[data-page="home"]'));fill($("assignSpecialty"),state.specialties.map(x=>({id:x.id,name:x.label})));fill($("moduleSpecialty"),state.specialties.map(x=>({id:x.id,name:x.label})));fill($("draftExamSpecialty"),state.specialties.map(x=>({id:x.id,name:x.label})));fill($("inviteSpecialty"),state.specialties.map(x=>({id:x.id,name:x.label})));updateLanguage();displayPage("home");
  }
  function renderJourney(){

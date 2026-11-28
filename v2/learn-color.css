@@ -8,7 +8,7 @@
 :root[data-theme]{
   --c-blue:#2f63d6;--c-sky:#0a84c6;--c-coral:#e0552f;--c-teal:#0c9484;--c-green:#2b9348;
   --c-amber:#e39a00;--c-rose:#d43f73;--c-plum:#8848c2;--c-slate:#2f7896;--c-indigo:#4f5fd3;
-  --ink-mix:#0b1730;--ink-amt:28%;--tile-amt:13%;--hl-amt:30%;
+  --ink-mix:#0b1730;--ink-amt:38%;--tile-amt:13%;--hl-amt:30%;
 }
 :root[data-theme="dark"]{
   --c-blue:#86a8ff;--c-sky:#5cc0f5;--c-coral:#ff8b68;--c-teal:#4fd6c4;--c-green:#6cd38a;
@@ -92,7 +92,7 @@
 :root[data-theme] .path-list .path-stop:nth-child(3){--step:var(--c-amber)}
 :root[data-theme] .path-list .path-stop:nth-child(4){--step:var(--c-green)}
 :root[data-theme] .view[data-page] .path-list .path-node{border-color:color-mix(in srgb,var(--step,var(--c-blue)) 55%,transparent);color:color-mix(in srgb,var(--step,var(--c-blue)) calc(100% - var(--ink-amt)),var(--ink-mix));background:color-mix(in srgb,var(--step,var(--c-blue)) 10%,var(--nse-surface,#fff))}
-:root[data-theme] .view[data-page] .path-list .path-stop.current .path-node{background:var(--step,var(--c-blue));border-color:var(--step,var(--c-blue));color:var(--nse-surface,#fff);box-shadow:0 0 0 5px color-mix(in srgb,var(--step,var(--c-blue)) 16%,transparent)}
+:root[data-theme] .view[data-page] .path-list .path-stop.current .path-node{background:color-mix(in srgb,var(--step,var(--c-blue)) 82%,var(--ink-mix));border-color:color-mix(in srgb,var(--step,var(--c-blue)) 82%,var(--ink-mix));color:var(--nse-surface,#fff);box-shadow:0 0 0 5px color-mix(in srgb,var(--step,var(--c-blue)) 16%,transparent)}
 
 /* Learning library: lessons cycle through the subject colours, completed ones turn green. */
 :root[data-theme] .learning-route .learning-stop:nth-of-type(6n+1){--step:var(--c-sky)}
@@ -102,8 +102,8 @@
 :root[data-theme] .learning-route .learning-stop:nth-of-type(6n+5){--step:var(--c-rose)}
 :root[data-theme] .learning-route .learning-stop:nth-of-type(6n+6){--step:var(--c-plum)}
 :root[data-theme] .learning-route .learning-stop.completed{--step:var(--c-green)}
-:root[data-theme] .learning-route .learning-node{background:color-mix(in srgb,var(--step) 14%,var(--nse-surface,#fff));color:var(--step);border-color:color-mix(in srgb,var(--step) 50%,transparent)}
-:root[data-theme] .learning-route .learning-stop.current .learning-node{background:var(--step);color:var(--nse-surface,#fff);border-color:var(--step)}
+:root[data-theme] .learning-route .learning-node{background:color-mix(in srgb,var(--step) 14%,var(--nse-surface,#fff));color:color-mix(in srgb,var(--step) calc(100% - var(--ink-amt)),var(--ink-mix));border-color:color-mix(in srgb,var(--step) 50%,transparent)}
+:root[data-theme] .learning-route .learning-stop.current .learning-node{background:color-mix(in srgb,var(--step) 82%,var(--ink-mix));color:var(--nse-surface,#fff);border-color:var(--step)}
 :root[data-theme] .learning-route .learning-stop{border-inline-start:4px solid color-mix(in srgb,var(--step) 70%,transparent)}
 
 /* Page tabs pick up the colour of their area. */
