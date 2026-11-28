@@ -393,8 +393,9 @@
   $("inviteArea").hidden=state.role!=="admin";$("legacyLinkArea").hidden=state.role!=="admin";$("assignmentForm").hidden=state.role!=="admin";
   const data=await request("/api/learners?centerId="+encodeURIComponent(state.center)),list=$("teamList");
   const grouped=new Map();for(const x of data.learners){if(!grouped.has(x.user_id))grouped.set(x.user_id,{...x,specialtyIds:[]});if(x.specialty_id)grouped.get(x.user_id).specialtyIds.push(x.specialty_id);}
-  list.replaceChildren(...[...grouped.values()].map(x=>{const row=el("div",undefined,"row"),copy=el('div');copy.append(el("strong",x.display_name));const assigned=state.specialties.filter(s=>x.specialtyIds.includes(s.id));copy.append(el('p',assigned.map(s=>s.label+(s.id===x.primary_specialty_id?' ★':'')).join(' · '),'small'));row.append(copy,el("span",x.role,"pill"));if(state.role==='admin'&&x.role==='nurse'){const ar=$("language").value==='ar',focus=el('select'),field=el('label',undefined,'field');field.append(el('span',ar?'تركيز التدريب':'Training focus'),focus);fill(focus,[{id:'',name:ar?'جميع التخصصات':'All specialties'},...assigned.filter(s=>!['dental','dermatology'].includes(s.code)).map(s=>({id:s.id,name:s.label}))]);focus.value=x.primary_specialty_id||'';const save=el('button',ar?'حفظ التركيز':'Save focus','btn sub');save.type='button';save.onclick=async()=>{try{await post('/api/team/focus',{userId:x.user_id,specialtyId:focus.value});await loadTeam()}catch(e){showError(e)}};row.append(field,save)}return row}));
+  list.replaceChildren(...[...grouped.values()].map(x=>{const row=el("div",undefined,"row"),copy=el('div');row.dataset.userId=x.user_id;row.dataset.role=x.role;copy.append(el("strong",x.display_name));const assigned=state.specialties.filter(s=>x.specialtyIds.includes(s.id));copy.append(el('p',assigned.map(s=>s.label+(s.id===x.primary_specialty_id?' ★':'')).join(' · '),'small'));row.append(copy,el("span",x.role,"pill"));if(state.role==='admin'&&x.role==='nurse'){const ar=$("language").value==='ar',focus=el('select'),field=el('label',undefined,'field');field.append(el('span',ar?'تركيز التدريب':'Training focus'),focus);fill(focus,[{id:'',name:ar?'جميع التخصصات':'All specialties'},...assigned.filter(s=>!['dental','dermatology'].includes(s.code)).map(s=>({id:s.id,name:s.label}))]);focus.value=x.primary_specialty_id||'';const save=el('button',ar?'حفظ التركيز':'Save focus','btn sub');save.type='button';save.onclick=async()=>{try{await post('/api/team/focus',{userId:x.user_id,specialtyId:focus.value});await loadTeam()}catch(e){showError(e)}};row.append(field,save)}return row}));
   configureInvite();
+  if(state.role==="admin"&&window.nseTeamAccounts){window.nseTeamAccounts.setupForm({post,reload:loadTeam,showError});window.nseTeamAccounts.decorate({data,post,reload:loadTeam,showError})}
   const users=new Map(data.learners.map(x=>[x.user_id,x.display_name]));fill($("assignUser"),[...users].map(([id,name])=>({id,name})));fill($("legacyTarget"),[...users].map(([id,name])=>({id,name})));if(state.role==="admin"){const historic=await request("/api/legacy-history/unlinked?centerId="+encodeURIComponent(state.center));fill($("legacyUsername"),historic.unlinked.map(name=>({id:name,name})))}
  }
  async function loadStudio(){
@@ -485,6 +486,7 @@
     state.token=session?.access_token||null;
     if(!session){window.nseUnmountLucy?.();clearInterval(state.heartbeat);state.attempt=null;state.center=null;state.user=null;workspace.inert=true;$("login").hidden=false;return}
     if(event==='PASSWORD_RECOVERY')passwordSetupRequired=true;
+    if(session?.user?.app_metadata?.must_change_password)passwordSetupRequired=true;
     if(passwordSetupRequired){showPasswordSetup();return}
     if((event==='INITIAL_SESSION'||event==='SIGNED_IN')&&!state.center)setTimeout(()=>openWorkspace(),0);
    });
@@ -494,7 +496,7 @@
  }
  $("loginForm").onsubmit=async e=>{
   e.preventDefault();setText("loginError","");const button=$("loginForm").querySelector('button[type="submit"]');button.disabled=true;
-  try{const client=await authClient();const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("password").value='';if(error||!data.session)throw Error('Invalid account or password');state.token=data.session.access_token;await openWorkspace()}
+  try{const client=await authClient();const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("password").value='';if(error||!data.session)throw Error('Invalid account or password');state.token=data.session.access_token;if(data.user?.app_metadata?.must_change_password){passwordSetupRequired=true;showPasswordSetup();return}await openWorkspace()}
   catch(e){setText('loginError',err(e))}finally{button.disabled=false}
  };
  $("forgotPassword").onclick=async()=>{
@@ -508,7 +510,7 @@
   e.preventDefault();setText('passwordSetupError','');const button=$("passwordSetupForm").querySelector('button[type="submit"]');
   if($("newPassword").value!==$("confirmPassword").value){setText('passwordSetupError','The passwords do not match.');return}
   button.disabled=true;
-  try{const client=await authClient();const {error}=await client.auth.updateUser({password:$("newPassword").value});if(error)throw Error('Password could not be updated. Check the account requirements.');$("newPassword").value='';$("confirmPassword").value='';passwordSetupRequired=false;$("passwordSetupForm").hidden=true;$("loginForm").hidden=false;await openWorkspace()}
+  try{const client=await authClient();const {error}=await client.auth.updateUser({password:$("newPassword").value});if(error)throw Error('Password could not be updated. Check the account requirements.');const {data:{session}}=await client.auth.getSession();if(session?.user?.app_metadata?.must_change_password){state.token=session.access_token;await request('/api/account/password-changed',{method:'POST',body:'{}'});await client.auth.refreshSession().catch(()=>{})}$("newPassword").value='';$("confirmPassword").value='';passwordSetupRequired=false;$("passwordSetupForm").hidden=true;$("loginForm").hidden=false;await openWorkspace()}
   catch(e){setText('passwordSetupError',err(e))}finally{button.disabled=false}
  };
  authClient().catch(e=>setText('loginError',err(e)));

@@ -17,6 +17,7 @@ const notificationsApi=require("./notifications.js");
 const supervisorApi=require("./supervisor.js");
 const contentBridge=require("./content-bridge.js");
 const selfcheck=require("./selfcheck.js");
+const accounts=require("./accounts.js");
 const contentIntake=require("./content-intake.js");
 const examWorkflows=require("./exam-workflows.js");
 const contentWorkflows=require("./content-workflows.js");
@@ -37,14 +38,37 @@ async function verifiedUser(req){
  let sessionId;try{sessionId=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8')).session_id}catch{deny(401)}
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(sessionId)))deny(401);
  const session=await pool.query('select 1 from auth.sessions where id=$1 and user_id=$2',[sessionId,u.id]);if(!session.rows.length)deny(401);
+ // Accounts created with a temporary password can only set their own password until they do.
+ if(u.app_metadata?.must_change_password&&new URL(req.url,'http://nse.local').pathname!=='/api/account/password-changed')throw Object.assign(Error('PASSWORD_CHANGE_REQUIRED'),{status:403});
  return u.id;
 }
 async function member(client,userId,centerId,roles){
  if(!/^[0-9a-f-]{36}$/i.test(String(centerId)))deny();
- const r=await client.query("select role,display_name from qib.memberships where user_id=$1 and center_id=$2",[userId,centerId]);
+ const r=await client.query("select role,display_name from qib.memberships where user_id=$1 and center_id=$2 and deactivated_at is null",[userId,centerId]);
  if(!r.rows.length)deny();if(roles&&!roles.includes(r.rows[0].role))deny();return r.rows[0];
 }
 async function transaction(fn){const c=await pool.connect();try{await c.query("begin");const r=await fn(c);await c.query("commit");return r}catch(e){await c.query("rollback");throw e}finally{c.release()}}
+// Which specialties a new member gets: the chosen one, or every specialty of the chosen department.
+async function assignmentPlan(c,body){
+const sid=body.specialtyId?mustUUID(body.specialtyId):null;
+ let assignmentIds=sid?[sid]:[];
+ if(body.department){
+  const requested=sid?[sid]:[];
+  const specialties=await c.query('select id,code from qib.specialties');
+  const selected=requested.map(id=>specialties.rows.find(s=>s.id===id)?.code);
+  const codes=require('./nursing-tracks').departmentCodes(body.department,selected);
+  if(!codes||!codes.every(code=>specialties.rows.some(s=>s.code===code)))throw Object.assign(Error('INVALID_NURSING_SPECIALTY'),{status:400});
+  assignmentIds=codes.map(code=>specialties.rows.find(s=>s.code===code).id);
+ }
+ return {sid,assignmentIds};
+}
+// Membership plus specialty assignments for a new member (used by invitations and direct accounts).
+async function enrollMember(c,{uid,targetRole,displayName,body,centerId}){
+ const {sid,assignmentIds}=await assignmentPlan(c,body);
+ await c.query("insert into qib.memberships(user_id,center_id,role,display_name) values($1,$2,$3,$4) on conflict(user_id,center_id) do update set role=excluded.role,display_name=excluded.display_name,deactivated_at=null,deactivated_by=null",[uid,centerId,targetRole,displayName]);
+ for(const id of assignmentIds)await c.query("insert into qib.assignments(user_id,center_id,specialty_id) values($1,$2,$3) on conflict do nothing",[uid,centerId,id]);
+ await c.query('update qib.memberships set primary_specialty_id=$3 where user_id=$1 and center_id=$2',[uid,centerId,sid]);
+}
 const mustUUID=v=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v)))throw Object.assign(Error("INVALID_ID"),{status:400});return v};
 async function handler(req,res){
  if(req.method==="OPTIONS"){res.writeHead(204,{"Access-Control-Allow-Origin":cors||"null","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"});return res.end()}
@@ -52,7 +76,7 @@ async function handler(req,res){
  if(req.method==='GET'&&url.pathname==='/supabase-client.js'){
   return fs.readFile(path.join(__dirname,'node_modules/@supabase/supabase-js/dist/umd/supabase.js'),(e,bytes)=>{if(e)return send(res,503,{error:'AUTH_CLIENT_UNAVAILABLE'});res.writeHead(200,{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(bytes)});
  }
- if(req.method==="GET"&&["/brand-fix.css","/assets/nse-logo.webp","/assets/nurse-lucy.jpg","/","/clinic-preview","/verify","/verify.js","/competency-demo","/demo","/preview","/preview.js","/experience.js","/development.js","/content-studio.js","/proposal-studio.js","/content-search.js","/gradient-wave.js","/tray-practice.js","/daily-practice.js","/page-tabs.js","/notifications.js","/nav-layout.js","/choice-chips.js","/supervisor.js","/clinic-practice.js","/clinic-practice.css","/study-reader.js","/passport-path.js","/journey-art.svg","/live.js","/live-theme.css","/design-21.css","/consistency.css","/learning-achievements.js","/api-bridge.js","/interface-i18n.js","/line-icons.js","/ui-text.js","/study-scene.svg","/learn-color.css","/mobile.css"].includes(url.pathname)){const fp=url.pathname==="/clinic-preview"?path.join(__dirname,"../v2/NSE-Clinic-Preview.html"):url.pathname==="/verify"?path.join(__dirname,"../v2/verify.html"):url.pathname==="/competency-demo"?path.join(__dirname,"../v2/NSE-Competency-Demo.html"):url.pathname==="/"?path.join(__dirname,"../v2/live.html"):url.pathname==="/demo"?path.join(__dirname,"../v2/index.html"):url.pathname==="/preview"?path.join(__dirname,"../v2/preview.html"):path.join(__dirname,"../v2",url.pathname.slice(1));return fs.readFile(fp,(err,bytes)=>{if(err)return send(res,404,{error:"NOT_FOUND"});res.writeHead(200,{"Content-Type":url.pathname.endsWith(".js")?"application/javascript; charset=utf-8":url.pathname.endsWith(".css")?"text/css; charset=utf-8":url.pathname.endsWith(".svg")?"image/svg+xml":url.pathname.endsWith(".jpg")?"image/jpeg":url.pathname.endsWith(".webp")?"image/webp":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(bytes)})}
+ if(req.method==="GET"&&["/brand-fix.css","/assets/nse-logo.webp","/assets/nurse-lucy.jpg","/","/clinic-preview","/verify","/verify.js","/competency-demo","/demo","/preview","/preview.js","/experience.js","/development.js","/content-studio.js","/proposal-studio.js","/content-search.js","/gradient-wave.js","/tray-practice.js","/daily-practice.js","/page-tabs.js","/notifications.js","/nav-layout.js","/choice-chips.js","/supervisor.js","/clinic-practice.js","/clinic-practice.css","/study-reader.js","/passport-path.js","/journey-art.svg","/live.js","/live-theme.css","/design-21.css","/consistency.css","/learning-achievements.js","/api-bridge.js","/interface-i18n.js","/line-icons.js","/ui-text.js","/team-accounts.js","/study-scene.svg","/learn-color.css","/mobile.css"].includes(url.pathname)){const fp=url.pathname==="/clinic-preview"?path.join(__dirname,"../v2/NSE-Clinic-Preview.html"):url.pathname==="/verify"?path.join(__dirname,"../v2/verify.html"):url.pathname==="/competency-demo"?path.join(__dirname,"../v2/NSE-Competency-Demo.html"):url.pathname==="/"?path.join(__dirname,"../v2/live.html"):url.pathname==="/demo"?path.join(__dirname,"../v2/index.html"):url.pathname==="/preview"?path.join(__dirname,"../v2/preview.html"):path.join(__dirname,"../v2",url.pathname.slice(1));return fs.readFile(fp,(err,bytes)=>{if(err)return send(res,404,{error:"NOT_FOUND"});res.writeHead(200,{"Content-Type":url.pathname.endsWith(".js")?"application/javascript; charset=utf-8":url.pathname.endsWith(".css")?"text/css; charset=utf-8":url.pathname.endsWith(".svg")?"image/svg+xml":url.pathname.endsWith(".jpg")?"image/jpeg":url.pathname.endsWith(".webp")?"image/webp":"text/html; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});res.end(bytes)})}
  if(url.pathname==="/health"){
   try{await pool.query('select timing_mode,seconds_per_question from qib.assessments limit 1');return send(res,200,{ok:true,service:"NSE",status:"ready"})}
   catch(e){if(Date.now()-lastReadinessErrorAt>30000){console.error('NSE_DB_READINESS',e.code||e.name||'DATABASE_ERROR');lastReadinessErrorAt=Date.now()}return send(res,503,{ok:false,service:"NSE",status:"database_unavailable"})}
@@ -60,7 +84,8 @@ async function handler(req,res){
  if(url.pathname==="/api/config"&&req.method==="GET")return send(res,200,{supabaseUrl:process.env.SUPABASE_URL,publishableKey:process.env.SUPABASE_PUBLISHABLE_KEY});
  if(!["GET","POST"].includes(req.method))return send(res,405,{error:"METHOD_NOT_ALLOWED"});
  const userId=await verifiedUser(req),body=req.method==="POST"?await parseBody(req):{},centerId=body.centerId||url.searchParams.get("centerId");
- if(req.method==="GET"&&url.pathname==="/api/my-centers"){const c=await pool.query("select c.id,c.name,m.role from qib.memberships m join qib.centers c on c.id=m.center_id where m.user_id=$1 order by c.name",[userId]);const owner=await pool.query('select 1 from qib.platform_owners where user_id=$1',[userId]);return send(res,200,{centers:c.rows,platformOwner:!!owner.rowCount})}
+ if(req.method==="GET"&&url.pathname==="/api/my-centers"){const c=await pool.query("select c.id,c.name,m.role from qib.memberships m join qib.centers c on c.id=m.center_id where m.user_id=$1 and m.deactivated_at is null order by c.name",[userId]);const owner=await pool.query('select 1 from qib.platform_owners where user_id=$1',[userId]);return send(res,200,{centers:c.rows,platformOwner:!!owner.rowCount})}
+ if(req.method==="POST"&&url.pathname==="/api/account/password-changed")return send(res,200,await accounts.passwordChanged(userId));
  if(req.method==="POST"&&url.pathname==="/api/centers/create"){
   const center=await transaction(async c=>{const owner=await c.query("select 1 from qib.platform_owners where user_id=$1",[userId]);if(!owner.rowCount)deny();const name=String(body.name||"").trim();if(name.length<3||name.length>100)throw Object.assign(Error("INVALID_CENTER_NAME"),{status:400});const x=await c.query("insert into qib.centers(name) values($1) returning id,name",[name]);await c.query("insert into qib.memberships(user_id,center_id,role,display_name) values($1,$2,'admin','Platform administrator')",[userId,x.rows[0].id]);return x.rows[0]});
   return send(res,200,{center});
@@ -84,6 +109,7 @@ async function handler(req,res){
   const sup=await supervisorApi({req,url,c,centerId,role,deny});if(sup.handled)return sup.data;
   const bridge=await contentBridge({req,url,body,c,userId,centerId,role,mustUUID,deny});if(bridge.handled)return bridge.data;
   const sc=await selfcheck({req,url,c,userId,centerId,deny});if(sc.handled)return sc.data;
+  const acc=await accounts.handle({req,url,body,c,userId,centerId,role,deny,mustUUID,enroll:(c2,o)=>enrollMember(c2,{...o,centerId})});if(acc.handled)return acc.data;
   const intake=await contentIntake({req,url,body,c,userId,centerId,role,mustUUID,deny});if(intake.handled)return intake.data;
   const examFlow=await examWorkflows({req,url,body,c,userId,centerId,role,mustUUID,deny});if(examFlow.handled)return examFlow.data;
   if(req.method==="GET"&&url.pathname==="/api/bootstrap"){
@@ -106,23 +132,12 @@ async function handler(req,res){
    if(!process.env.SUPABASE_SECRET_KEY)throw Object.assign(Error("INVITATIONS_NOT_CONFIGURED"),{status:503});
    const email=String(body.email||"").trim().toLowerCase(),displayName=String(body.displayName||"").trim(),targetRole=body.role||"nurse";
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||displayName.length<2||displayName.length>100||!["nurse","supervisor","admin"].includes(targetRole))throw Object.assign(Error("INVALID_INVITATION"),{status:400});
-   const sid=body.specialtyId?mustUUID(body.specialtyId):null;
-   let assignmentIds=sid?[sid]:[];
-   if(body.department){
-    const requested=sid?[sid]:[];
-    const specialties=await c.query('select id,code from qib.specialties');
-    const selected=requested.map(id=>specialties.rows.find(s=>s.id===id)?.code);
-    const codes=require('./nursing-tracks').departmentCodes(body.department,selected);
-    if(!codes||!codes.every(code=>specialties.rows.some(s=>s.code===code)))throw Object.assign(Error('INVALID_NURSING_SPECIALTY'),{status:400});
-    assignmentIds=codes.map(code=>specialties.rows.find(s=>s.code===code).id);
-   }
+   await assignmentPlan(c,body);
    const client=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SECRET_KEY,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}});
    const invited=await client.auth.admin.inviteUserByEmail(email,{data:{display_name:displayName}});
    if(invited.error||!invited.data?.user?.id)throw Object.assign(Error("INVITATION_FAILED"),{status:409});
    const uid=invited.data.user.id;
-   await c.query("insert into qib.memberships(user_id,center_id,role,display_name) values($1,$2,$3,$4) on conflict(user_id,center_id) do update set role=excluded.role,display_name=excluded.display_name",[uid,centerId,targetRole,displayName]);
-   for(const id of assignmentIds)await c.query("insert into qib.assignments(user_id,center_id,specialty_id) values($1,$2,$3) on conflict do nothing",[uid,centerId,id]);
-   await c.query('update qib.memberships set primary_specialty_id=$3 where user_id=$1 and center_id=$2',[uid,centerId,sid]);
+   await enrollMember(c,{uid,targetRole,displayName,body,centerId});
    return {invited:true,userId:uid};
   }
   if(req.method==="POST"&&url.pathname==="/api/team/enroll"){
@@ -248,7 +263,9 @@ async function handler(req,res){
   }
   if(req.method==="GET"&&url.pathname==="/api/learners"){
    if(!["supervisor","admin"].includes(role.role))deny();
-   const r=await c.query("select m.user_id,m.display_name,m.role,m.primary_specialty_id,a.specialty_id from qib.memberships m left join qib.assignments a on a.center_id=m.center_id and a.user_id=m.user_id where m.center_id=$1 order by display_name",[centerId]);return {learners:r.rows};
+   const r=await c.query("select m.user_id,m.display_name,m.role,m.primary_specialty_id,a.specialty_id from qib.memberships m left join qib.assignments a on a.center_id=m.center_id and a.user_id=m.user_id where m.center_id=$1 and m.deactivated_at is null order by display_name",[centerId]);
+   const removed=role.role==="admin"?(await c.query("select user_id,display_name,role,deactivated_at from qib.memberships where center_id=$1 and deactivated_at is not null order by deactivated_at desc",[centerId])).rows:[];
+   return {learners:r.rows,removed,me:userId};
   }
   if(req.method==="POST"&&url.pathname==="/api/assign"){
    if(role.role!=="admin")deny();

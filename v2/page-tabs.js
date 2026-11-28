@@ -20,7 +20,7 @@
       always: el => el.matches('.card > h2:first-child') || el.matches('.card > h2:first-child + p'),
       tabs: [
         { id: 'members', label: 'الفريق · Team', icon: 'users', match: el => el.id === 'teamList' || has(el, 'onboarding', 'readiness', 'جاهزية') },
-        { id: 'invite', label: 'دعوة · Invite', icon: 'mail', match: el => el.id === 'inviteArea' || has(el, 'invite') },
+        { id: 'invite', label: 'إضافة حساب · Add account', icon: 'users', match: el => el.id === 'inviteArea' || has(el, 'invite', 'add nursing staff') },
         { id: 'assign', label: 'إسناد تخصص · Assign', icon: 'tag', match: el => el.id === 'assignmentForm' || has(el, 'assign specialty') },
         { id: 'history', label: 'السجل السابق · History', icon: 'archive', match: el => el.id === 'legacyLinkArea' || has(el, 'historic', 'legacy') },
         { id: 'development', label: 'التطوير والتقييم · Development', icon: 'trend', match: el => el.id === 'developmentAdmin' || has(el, 'development', 'practical') }
