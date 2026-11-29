@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "status": "draft",
+  "assessmentLanguage": "en",
+  "specialtyCode": "dental",
+  "assessmentTitle": "Dental Unit Waterline Safety — Draft",
+  "modules": [
+    {
+      "slug": "nse-dental-waterline-readiness",
+      "translations": {
+        "en": {"title": "Dental unit waterline readiness", "body": "Objective\nVerify that a dental unit is ready before patient care.\n\nLesson\nCheck the unit identifier, its waterline maintenance record and the latest monitoring result required by clinic policy. Follow the unit and treatment-product manufacturers’ instructions for maintenance and monitoring. Replacing bottle water by itself does not demonstrate that the output water meets the required standard.\n\nPractice activity\nThe reservoir was refilled, but the required monitoring result is missing. Pause the use of the unit for patient care, report the gap to the responsible person and document which unit is affected. Follow the clinic’s return-to-service process."},
+        "ar": {"title": "التحقق من جاهزية خطوط مياه وحدة الأسنان", "body": "الهدف\nتحققي من جاهزية الوحدة قبل استقبال المريض.\n\nالشرح\nراجعي رقم الوحدة وسجل صيانة خطوط المياه وآخر نتيجة مراقبة مطلوبة حسب سياسة العيادة. اتبعي تعليمات الشركة المصنّعة للوحدة ومنتج معالجة المياه في الصيانة والمراقبة. تغيير ماء العبوة وحده لا يثبت مطابقة الماء الخارج من الوحدة للمعيار المطلوب.\n\nنشاط تدريبي\nأُعيد ملء العبوة، لكن نتيجة المراقبة المطلوبة غير متوفرة. أوقفي استخدام الوحدة لرعاية المرضى، وأبلغي المسؤول ووثّقي رقم الوحدة. اتبعي إجراءات العيادة لإعادة الوحدة للخدمة."},
+        "ur": {"title": "ڈینٹل یونٹ کی پانی کی لائنوں کی تیاری", "body": "مقصد\nمریض کی دیکھ بھال سے پہلے یونٹ کی تیاری کی تصدیق کریں۔\n\nسبق\nیونٹ کا نمبر، پانی کی لائنوں کی دیکھ بھال کا ریکارڈ اور کلینک کی پالیسی کے مطابق مطلوبہ تازہ ترین نتیجہ دیکھیں۔ یونٹ اور پانی کی صفائی کی مصنوعات بنانے والوں کی ہدایات پر عمل کریں۔ صرف بوتل کا پانی تبدیل کرنے سے مطلوبہ معیار کی تصدیق نہیں ہوتی۔\n\nمشق\nبوتل دوبارہ بھری گئی لیکن مطلوبہ جانچ کا نتیجہ دستیاب نہیں۔ مریض کے لیے یونٹ کا استعمال روکیں، ذمہ دار شخص کو اطلاع دیں اور یونٹ کا نمبر درج کریں۔ دوبارہ استعمال کے لیے کلینک کے طریقۂ کار پر عمل کریں۔"},
+        "id": {"title": "Kesiapan saluran air unit gigi", "body": "Tujuan\nVerifikasi kesiapan unit sebelum merawat pasien.\n\nMateri\nPeriksa identitas unit, catatan perawatan saluran air, dan hasil pemantauan terakhir yang diwajibkan kebijakan klinik. Ikuti instruksi produsen unit dan produk pengolahan air. Mengganti air botol saja tidak membuktikan bahwa air keluaran memenuhi standar.\n\nLatihan\nBotol telah diisi ulang, tetapi hasil pemantauan yang diwajibkan belum tersedia. Tunda penggunaan unit untuk perawatan pasien, laporkan kepada penanggung jawab, dan catat identitas unit. Ikuti prosedur klinik untuk mengembalikan unit ke layanan."}
+      },
+      "sourceUrls": ["https://www.cdc.gov/dental-infection-control/hcp/summary/dental-unit-water-quality.html"],
+      "review": {"clinical": "pending", "translation": "pending"},
+      "questionDrafts": [
+        {"status": "draft", "prompt_en": "The bottle was refilled but the required waterline monitoring result is missing. What should the nurse do?", "options_en": ["Use the unit because the water looks clear", "Pause use, notify the responsible person and follow clinic policy", "Record a passing result based on the refill", "Wait until the end of the week before reporting"], "answer_index": 1, "rationale_en": "Refilling the reservoir does not demonstrate the quality of treatment water."},
+        {"status": "draft", "prompt_en": "What should guide waterline maintenance and monitoring?", "options_en": ["The colour of the reservoir", "The number of patients booked", "Manufacturer instructions and clinic policy", "The last nurse’s verbal confirmation alone"], "answer_index": 2, "rationale_en": "Manufacturer instructions inform the maintenance and monitoring process."}
+      ]
+    }
+  ]
+}

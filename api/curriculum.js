@@ -9,7 +9,7 @@ function validate(pack){
  for(const q of m.questionDrafts||[])if(q.status!=='draft'||typeof q.prompt_en!=='string'||!Array.isArray(q.options_en)||q.options_en.length<2||!Number.isInteger(q.answer_index)||q.answer_index<0||q.answer_index>=q.options_en.length)throw Error('INVALID_ENGLISH_QUESTION');
  }return pack;
 }
-const PACKS={foundations:'nse-foundations.json',dental:'nse-dental.json'};
+const PACKS={foundations:'nse-foundations.json',dental:'nse-dental.json',waterlines:'nse-dental-waterlines.json'};
 const load=(name='foundations')=>{if(!PACKS[name])throw Object.assign(Error('UNKNOWN_CURRICULUM_PACK'),{status:400});return validate(JSON.parse(fs.readFileSync(path.join(__dirname,'../content',PACKS[name]),'utf8')))};
 async function prepare(c,{centerId,userId,pack:packName='foundations',specialtyId:overrideSpecialty=null}){
  const pack=load(packName);await c.query('select id from qib.centers where id=$1 for update',[centerId]);let created=0,existing=0;

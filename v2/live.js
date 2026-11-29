@@ -402,6 +402,16 @@
   await Promise.resolve().then(()=>contentStudio.mount()).catch(showError);
   await loadDraftExams().catch(showError);
   const data=await request("/api/modules?centerId="+encodeURIComponent(state.center)).catch(e=>{showError(e);return {modules:[]}}),root=$("manageModules");root.replaceChildren(el("h3","Drafts and published modules"));
+  const waterlinePack=el("button","Prepare dental waterline lesson and questions","btn sub");
+  waterlinePack.onclick=async()=>{
+    waterlinePack.disabled=true;
+    try{
+      const result=await post("/api/modules/prepare-foundations",{pack:"waterlines"});
+      alert(preparationMessage(result,"Dental waterline pack"));
+      await loadStudio();
+    }catch(error){showError(error)}finally{waterlinePack.disabled=false}
+  };
+  root.append(waterlinePack);
   const preparationMessage=(result,label)=>{
     const added=result.created || result.questionDraftsCreated;
     const detail=result.created+" new lessons · "+result.existing+" already in this center"
